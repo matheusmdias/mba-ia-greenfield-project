@@ -23,3 +23,19 @@ export const VIDEO_STORAGE_KEYS = {
 } as const;
 
 export const THUMBNAIL_CONTENT_TYPE = 'image/jpeg';
+
+/** BullMQ queue and job of the processing pipeline (see `### Events/Messages`). */
+export const VIDEO_PROCESSING_QUEUE = 'video-processing';
+export const PROCESS_VIDEO_JOB = 'process-video';
+
+/**
+ * At-least-once delivery: 3 attempts with exponential backoff from 10s; the
+ * job id is the video id, so a duplicate enqueue is ignored while the job
+ * exists (phase-03-videos/TD-01, TD-08).
+ */
+export const PROCESS_VIDEO_JOB_OPTIONS = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 10_000 },
+  removeOnComplete: { age: 86_400 },
+  removeOnFail: { age: 604_800 },
+} as const;

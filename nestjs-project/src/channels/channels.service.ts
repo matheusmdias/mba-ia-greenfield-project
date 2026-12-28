@@ -11,6 +11,12 @@ const MAX_RETRIES = 5;
 export class ChannelsService {
   constructor(private readonly dataSource: DataSource) {}
 
+  async findByUserId(userId: string): Promise<Channel | null> {
+    return this.dataSource
+      .getRepository(Channel)
+      .findOneBy({ user_id: userId });
+  }
+
   async createChannel(userId: string, email: string): Promise<Channel> {
     const baseNickname = sanitizeNickname(email.split('@')[0]);
 
