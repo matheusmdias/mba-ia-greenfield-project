@@ -5,6 +5,7 @@ import { ChannelsModule } from '../channels/channels.module';
 import { StorageModule } from '../storage/storage.module';
 import { Video } from './entities/video.entity';
 import { VIDEO_PROCESSING_QUEUE } from './videos.constants';
+import { VideosController } from './videos.controller';
 import { VideosRepository } from './videos.repository';
 import { VideosService } from './videos.service';
 
@@ -15,6 +16,7 @@ import { VideosService } from './videos.service';
     StorageModule,
     BullModule.registerQueue({ name: VIDEO_PROCESSING_QUEUE }),
   ],
+  controllers: [VideosController],
   providers: [VideosService, VideosRepository],
   exports: [VideosRepository],
 })
