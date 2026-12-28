@@ -238,6 +238,9 @@ _Subprojects in scope:_
 
 **Decision:** A (@nestjs/throttler)
 
+**Revisions:**
+- 2026-12-25 — Esclarece que o `ThrottlerGuard` registrado com o token `APP_GUARD` no `AuthModule` é global (vale para todos os controllers da aplicação, não só os de auth) e que o `@nestjs/throttler` 6.x contabiliza por classe + handler + IP; controllers fora de auth declaram `@SkipThrottle()` (ex.: `AppController`) ou `@Throttle()` com limite próprio (ex.: rotas de vídeo — `phase-03-videos/TD-14`). Rationale: premissa de escopo corrigida para refletir o comportamento real do NestJS, detectada na validação da Fase 03 (ICC-1); a decisão A permanece.
+
 ---
 
 ## TD-09: Refresh Token Format
