@@ -19,12 +19,16 @@ This is a monorepo with two main areas:
 See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
 - **Frontend** (Next.js) → calls API via REST, streams from Object Storage
-- **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails
-- **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
+- **API** (Nest.js) → business rules, auth, reads/writes DB, issues presigned storage URLs (video bytes go straight between client and storage, never through the API), publishes jobs to queue, sends emails
+- **Video Worker** (FFmpeg) → Compose service `video-worker`: same NestJS codebase with its own entrypoint (`nestjs-project/src/worker.ts`, no HTTP); consumes jobs from queue, extracts duration/metadata with `ffprobe`, generates thumbnails with `ffmpeg`, updates DB and storage
 - **Database** (PostgreSQL) → users, channels, videos, comments, likes
-- **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
-- **Email Service** (SMTP) → account confirmation and password recovery
+- **Object Storage** (S3 API; MinIO in development — services `minio` + `minio-init`) → video files and thumbnails in the private bucket `streamtube-videos`
+- **Message Queue** (BullMQ on Redis — service `redis`) → video processing job queue `video-processing`
+- **Email Service** (SMTP; Mailpit in development) → account confirmation and password recovery
+
+### Videos module (phase 03)
+
+Authenticated users upload videos to their own channel: `POST /videos` pre-registers a `draft` and returns presigned multipart upload URLs (up to 10 GiB); after the parts are uploaded, `POST /videos/{slug}/upload/complete` queues the processing; the worker moves the video to `ready` (duration, metadata, thumbnail) or `error`; `GET /videos/{slug}/stream` and `/download` return presigned URLs served by the storage with HTTP Range (`206`). Each video has an 11-character unique public id (`slug`). Details, commands and test requirements: `nestjs-project/CLAUDE.md` → "Videos".
 
 ## Docker Networking
 
