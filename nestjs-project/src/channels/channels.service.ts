@@ -1,26 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource } from 'typeorm';
+import { isUniqueViolationOnColumn } from '../common/database/postgres-errors';
 import { appendRandomSuffix, sanitizeNickname } from './nickname.util';
 import { Channel } from './entities/channel.entity';
 
-const PG_UNIQUE_VIOLATION = '23505';
 const NICKNAME_COLUMN = 'nickname';
 const MAX_RETRIES = 5;
-
-type PgQueryFailedError = QueryFailedError & {
-  code?: string;
-  detail?: string;
-};
-
-function isPgUniqueViolationOnColumn(err: unknown, column: string): boolean {
-  if (!(err instanceof QueryFailedError)) return false;
-  const e = err as PgQueryFailedError;
-  return (
-    e.code === PG_UNIQUE_VIOLATION &&
-    typeof e.detail === 'string' &&
-    e.detail.includes(column)
-  );
-}
 
 @Injectable()
 export class ChannelsService {
@@ -50,7 +35,7 @@ export class ChannelsService {
             }),
           );
         } catch (err) {
-          if (isPgUniqueViolationOnColumn(err, NICKNAME_COLUMN)) {
+          if (isUniqueViolationOnColumn(err, NICKNAME_COLUMN)) {
             // Concurrent insert between pre-check and save — retry with new suffix
             nickname = appendRandomSuffix(baseNickname);
           } else {
