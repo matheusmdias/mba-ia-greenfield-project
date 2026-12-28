@@ -18,6 +18,5 @@ import { VideosService } from './videos.service';
   ],
   controllers: [VideosController],
   providers: [VideosService, VideosRepository],
-  exports: [VideosRepository],
 })
 export class VideosModule {}

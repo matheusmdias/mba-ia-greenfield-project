@@ -19,3 +19,15 @@ export class MediaToolError extends Error {
     this.name = 'MediaToolError';
   }
 }
+
+/**
+ * Raised by the processing service after recording a permanent failure; the
+ * consumer turns it into BullMQ's `UnrecoverableError`, so the job is not
+ * retried (phase-03-videos/TD-08).
+ */
+export class PermanentProcessingError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'PermanentProcessingError';
+  }
+}
