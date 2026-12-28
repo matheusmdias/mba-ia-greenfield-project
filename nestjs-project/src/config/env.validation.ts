@@ -21,4 +21,20 @@ export const envValidationSchema = Joi.object({
   MAIL_PORT: Joi.number().default(1025),
   MAIL_FROM: Joi.string().default('"StreamTube" <noreply@streamtube.com>'),
   SWAGGER_ENABLED: Joi.string().valid('true', 'false').default('false'),
+  STORAGE_ENDPOINT: Joi.string().uri().default('http://minio:9000'),
+  STORAGE_PUBLIC_ENDPOINT: Joi.string()
+    .uri()
+    .default(Joi.ref('STORAGE_ENDPOINT')),
+  STORAGE_REGION: Joi.string().default('us-east-1'),
+  STORAGE_ACCESS_KEY: Joi.string().required(),
+  STORAGE_SECRET_KEY: Joi.string().required(),
+  STORAGE_BUCKET: Joi.string().default('streamtube-videos'),
+  REDIS_HOST: Joi.string().default('redis'),
+  REDIS_PORT: Joi.number().port().default(6379),
 });
+
+/** Shared by every `ConfigModule.forRoot` (API and worker). */
+export const envValidationOptions = {
+  allowUnknown: true,
+  abortEarly: false,
+} as const;

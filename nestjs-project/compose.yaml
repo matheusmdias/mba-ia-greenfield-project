@@ -12,6 +12,40 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  # Consumidor da fila video-processing (ffprobe/ffmpeg) em processo e
+  # container próprios, com o mesmo código e imagem da API
+  # (phase-03-videos/TD-06, TD-12). Aguarda o `npm install` feito no nestjs-api.
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command:
+      - sh
+      - -c
+      - |
+        until [ -x node_modules/.bin/ts-node ]; do
+          echo "video-worker: waiting for npm install"
+          sleep 5
+        done
+        exec npm run start:worker:dev
+    volumes:
+      - .:/home/node/app
+    init: true
+    restart: unless-stopped
+    # Tempo para o job ativo terminar antes do SIGKILL (padrão: 10s).
+    stop_grace_period: 2m
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
 
   db:
     image: postgres:17
@@ -33,4 +67,49 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  # Object storage S3-compatível (phase-03-videos/TD-04, TD-12). A edição
+  # comunitária do MinIO não publica mais imagens; a da Chainguard é mantida.
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=streamtube
+      - MINIO_ROOT_PASSWORD=streamtube-secret
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
+  # Cria o bucket privado dos vídeos e encerra (idempotente).
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest
+    environment:
+      - MC_HOST_local=http://streamtube:streamtube-secret@minio:9000
+    command: ["mb", "--ignore-existing", "local/streamtube-videos"]
+    depends_on:
+      minio:
+        condition: service_healthy
+
+  # Broker da fila de processamento (BullMQ) — phase-03-videos/TD-01, TD-12.
+  redis:
+    image: redis:8.12-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  minio-data:
+  redis-data:

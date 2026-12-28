@@ -118,3 +118,78 @@ Content-Type: {{contentType}}
   "token": "{{resetToken}}",
   "new_password": "new-password123"
 }
+
+
+###
+# ─────────────────────────────────────────────
+# VÍDEOS — UPLOAD, PROCESSAMENTO E STREAMING
+# ─────────────────────────────────────────────
+# Todas as rotas exigem o access_token do login (passo 4) e só o dono do
+# canal enxerga o vídeo. Os bytes do vídeo nunca passam pela API: o upload e a
+# reprodução usam URLs pré-assinadas do storage (MinIO).
+#
+# As URLs são assinadas para STORAGE_PUBLIC_ENDPOINT (padrão: http://minio:9000,
+# visível só dentro do Compose). Para usar as URLs a partir do host (REST
+# Client, navegador), defina no .env STORAGE_PUBLIC_ENDPOINT=http://localhost:9000.
+
+@videoSlug = {{createVideo.response.body.$.slug}}
+@partUrl = {{createVideo.response.body.$.upload.parts[0].url}}
+@partEtag = {{uploadPart.response.headers.ETag}}
+
+### 10. Pré-cadastrar vídeo (draft) e receber as URLs de upload por parte
+# size_bytes deve ser o tamanho exato do arquivo (ex.: `stat -c %s sample.mp4`).
+# Partes de 64 MiB: arquivos menores têm uma única parte.
+# @name createVideo
+POST {{baseUrl}}/videos
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "title": "Meu primeiro vídeo",
+  "filename": "sample.mp4",
+  "size_bytes": 107471,
+  "content_type": "video/mp4"
+}
+
+
+### 11. Enviar a parte 1 direto ao storage (URL pré-assinada do passo 10)
+# Gere um vídeo de teste com:
+#   docker compose exec nestjs-api ffmpeg -f lavfi -i testsrc=duration=2:size=320x240:rate=25 -f lavfi -i sine=duration=2 -c:v mpeg4 -c:a aac -shortest sample.mp4
+# O ETag da resposta é capturado em @partEtag para a conclusão.
+# @name uploadPart
+PUT {{partUrl}}
+
+< ./sample.mp4
+
+
+### 12. Retomar o upload — partes já recebidas e URLs só das pendentes
+GET {{baseUrl}}/videos/{{videoSlug}}/upload
+Authorization: Bearer {{accessToken}}
+
+
+### 13. Concluir o upload — 202 e o vídeo entra em processing (fila video-processing)
+POST {{baseUrl}}/videos/{{videoSlug}}/upload/complete
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "parts": [
+    { "part_number": 1, "etag": "{{partEtag}}" }
+  ]
+}
+
+
+### 14. Consultar o vídeo — status, duração, metadados e thumbnail_url
+# Repita até status "ready" (o video-worker processa em segundos).
+GET {{baseUrl}}/videos/{{videoSlug}}
+Authorization: Bearer {{accessToken}}
+
+
+### 15. URL de streaming — o player faz requisições Range direto ao storage (206)
+GET {{baseUrl}}/videos/{{videoSlug}}/stream
+Authorization: Bearer {{accessToken}}
+
+
+### 16. URL de download — Content-Disposition: attachment com o nome original
+GET {{baseUrl}}/videos/{{videoSlug}}/download
+Authorization: Bearer {{accessToken}}
