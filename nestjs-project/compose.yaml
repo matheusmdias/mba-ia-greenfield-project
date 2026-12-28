@@ -17,6 +17,36 @@ services:
       minio-init:
         condition: service_completed_successfully
 
+  # Consumidor da fila video-processing (ffprobe/ffmpeg) em processo e
+  # container próprios, com o mesmo código e imagem da API
+  # (phase-03-videos/TD-06, TD-12). Aguarda o `npm install` feito no nestjs-api.
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command:
+      - sh
+      - -c
+      - |
+        until [ -x node_modules/.bin/ts-node ]; do
+          echo "video-worker: waiting for npm install"
+          sleep 5
+        done
+        exec npm run start:worker:dev
+    volumes:
+      - .:/home/node/app
+    init: true
+    restart: unless-stopped
+    # Tempo para o job ativo terminar antes do SIGKILL (padrão: 10s).
+    stop_grace_period: 2m
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
   db:
     image: postgres:17
     ports:
